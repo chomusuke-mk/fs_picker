@@ -1,3 +1,7 @@
+import 'package:flutter/gestures.dart'
+    show kBackMouseButton, kForwardMouseButton;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/fs_backend.dart';
@@ -61,10 +65,14 @@ class _FsPickerViewState extends State<FsPickerView> {
   late bool _ownsController;
   final TextEditingController _searchController = TextEditingController();
   bool _showSearchField = false;
+  bool _suppressNextPop = false;
+  int _lastPointerBackMs = 0;
+  int _lastPointerForwardMs = 0;
 
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     if (widget.controller != null) {
       _controller = widget.controller!;
       _ownsController = false;
@@ -103,11 +111,100 @@ class _FsPickerViewState extends State<FsPickerView> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _searchController.dispose();
     if (_ownsController) {
       _controller.dispose();
     }
     super.dispose();
+  }
+
+  bool _isCurrentRoute() {
+    final route = ModalRoute.of(context);
+    return route == null || route.isCurrent;
+  }
+
+  bool _isTextInputFocused() {
+    final primaryFocus = FocusManager.instance.primaryFocus;
+    if (primaryFocus == null) return false;
+    final focusContext = primaryFocus.context;
+    if (focusContext == null || !focusContext.mounted) return false;
+    return focusContext.widget is EditableText ||
+        focusContext.findAncestorWidgetOfExactType<EditableText>() != null ||
+        focusContext.findAncestorWidgetOfExactType<TextField>() != null;
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (!mounted || !_isCurrentRoute()) return;
+    if ((event.buttons & kBackMouseButton) != 0) {
+      if (_controller.canGoBack) {
+        _lastPointerBackMs = DateTime.now().millisecondsSinceEpoch;
+        _suppressNextPop = true;
+        Future<void>.microtask(() {
+          if (mounted) {
+            _suppressNextPop = false;
+          }
+        });
+        _controller.goBack();
+      }
+      return;
+    }
+    if ((event.buttons & kForwardMouseButton) != 0) {
+      if (_controller.canGoForward) {
+        _lastPointerForwardMs = DateTime.now().millisecondsSinceEpoch;
+        _controller.goForward();
+      }
+    }
+  }
+
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted || !_isCurrentRoute()) {
+      return false;
+    }
+
+    final key = event.logicalKey;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final isAlt = HardwareKeyboard.instance.isAltPressed;
+
+    if (key == LogicalKeyboardKey.browserBack) {
+      if (now - _lastPointerBackMs < 150) {
+        return true;
+      }
+      if (_controller.canGoBack) {
+        _controller.goBack();
+        return true;
+      }
+      return false;
+    }
+
+    if (key == LogicalKeyboardKey.browserForward) {
+      if (now - _lastPointerForwardMs < 150) {
+        return true;
+      }
+      if (_controller.canGoForward) {
+        _controller.goForward();
+        return true;
+      }
+      return false;
+    }
+
+    if (isAlt &&
+        key == LogicalKeyboardKey.arrowLeft &&
+        !_isTextInputFocused() &&
+        _controller.canGoBack) {
+      _controller.goBack();
+      return true;
+    }
+
+    if (isAlt &&
+        key == LogicalKeyboardKey.arrowRight &&
+        !_isTextInputFocused() &&
+        _controller.canGoForward) {
+      _controller.goForward();
+      return true;
+    }
+
+    return false;
   }
 
   void _handleConfirm() {
@@ -269,85 +366,95 @@ class _FsPickerViewState extends State<FsPickerView> {
             !_controller.config.lockFilter &&
             _controller.availability.isSupported;
 
+        final canStepBackInPicker =
+            _controller.canGoBack || _controller.canNavigateUp;
+
         return PopScope(
-          canPop: !_controller.canNavigateUp,
+          canPop: !canStepBackInPicker && !_suppressNextPop,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && _controller.canNavigateUp) {
+            if (didPop || _suppressNextPop) return;
+            if (_controller.canGoBack) {
+              _controller.goBack();
+            } else if (_controller.canNavigateUp) {
               _controller.navigateUp();
             }
           },
-          child: Material(
-            color: bgColor,
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(
-                    context: context,
-                    strings: strings,
-                    pickerTheme: pickerTheme,
-                    surfaceColor: surfaceColor,
-                    textColor: textColor,
-                    secondaryTextColor: secondaryTextColor,
-                    accentColor: accentColor,
-                    canCreate: canCreate,
-                    canShowFilter: canShowFilter,
-                  ),
-                  if (_showSearchField)
-                    _buildSearchBar(
-                      strings: strings,
-                      surfaceColor: surfaceColor,
-                      textColor: textColor,
-                      secondaryTextColor: secondaryTextColor,
-                    ),
-                  if (_controller.availability.isSupported &&
-                      _controller.roots.length > 1)
-                    _buildRootsBar(
-                      strings: strings,
-                      surfaceColor: surfaceColor,
-                      accentColor: accentColor,
-                      textColor: textColor,
-                    ),
-                  if (_controller.availability.isSupported &&
-                      _controller.currentPath.isNotEmpty)
-                    _buildPathBar(
-                      strings: strings,
-                      surfaceColor: surfaceColor,
-                      accentColor: accentColor,
-                      textColor: textColor,
-                      secondaryTextColor: secondaryTextColor,
-                    ),
-                  if (_controller.availability.isSupported &&
-                      _controller.hasActiveTypeFilter &&
-                      !_controller.config.lockFilter)
-                    _buildActiveFilterStrip(
-                      strings: strings,
-                      accentColor: accentColor,
-                    ),
-                  Divider(height: 1, color: dividerColor),
-                  Expanded(
-                    child: _buildBody(
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _handlePointerDown,
+            child: Material(
+              color: bgColor,
+              child: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(
                       context: context,
                       strings: strings,
                       pickerTheme: pickerTheme,
+                      surfaceColor: surfaceColor,
                       textColor: textColor,
                       secondaryTextColor: secondaryTextColor,
                       accentColor: accentColor,
-                      selectedTileColor: selectedTileColor,
-                      errorColor: errorColor,
+                      canCreate: canCreate,
+                      canShowFilter: canShowFilter,
                     ),
-                  ),
-                  Divider(height: 1, color: dividerColor),
-                  _buildFooter(
-                    context: context,
-                    strings: strings,
-                    surfaceColor: surfaceColor,
-                    accentColor: accentColor,
-                    onAccentColor: onAccentColor,
-                    secondaryTextColor: secondaryTextColor,
-                    borderRadius: pickerTheme.borderRadius ?? 12.0,
-                  ),
-                ],
+                    if (_showSearchField)
+                      _buildSearchBar(
+                        strings: strings,
+                        surfaceColor: surfaceColor,
+                        textColor: textColor,
+                        secondaryTextColor: secondaryTextColor,
+                      ),
+                    if (_controller.availability.isSupported &&
+                        _controller.roots.length > 1)
+                      _buildRootsBar(
+                        strings: strings,
+                        surfaceColor: surfaceColor,
+                        accentColor: accentColor,
+                        textColor: textColor,
+                      ),
+                    if (_controller.availability.isSupported &&
+                        _controller.currentPath.isNotEmpty)
+                      _buildPathBar(
+                        strings: strings,
+                        surfaceColor: surfaceColor,
+                        accentColor: accentColor,
+                        textColor: textColor,
+                        secondaryTextColor: secondaryTextColor,
+                      ),
+                    if (_controller.availability.isSupported &&
+                        _controller.hasActiveTypeFilter &&
+                        !_controller.config.lockFilter)
+                      _buildActiveFilterStrip(
+                        strings: strings,
+                        accentColor: accentColor,
+                      ),
+                    Divider(height: 1, color: dividerColor),
+                    Expanded(
+                      child: _buildBody(
+                        context: context,
+                        strings: strings,
+                        pickerTheme: pickerTheme,
+                        textColor: textColor,
+                        secondaryTextColor: secondaryTextColor,
+                        accentColor: accentColor,
+                        selectedTileColor: selectedTileColor,
+                        errorColor: errorColor,
+                      ),
+                    ),
+                    Divider(height: 1, color: dividerColor),
+                    _buildFooter(
+                      context: context,
+                      strings: strings,
+                      surfaceColor: surfaceColor,
+                      accentColor: accentColor,
+                      onAccentColor: onAccentColor,
+                      secondaryTextColor: secondaryTextColor,
+                      borderRadius: pickerTheme.borderRadius ?? 12.0,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -718,22 +825,44 @@ class _FsPickerViewState extends State<FsPickerView> {
     required Color textColor,
     required Color secondaryTextColor,
   }) {
+    final navButtonStyle = IconButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(6),
+      minimumSize: const Size(34, 34),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final disabledColor = secondaryTextColor.withValues(alpha: 0.35);
+
     return Container(
       color: surfaceColor,
       padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 12, 6),
       child: Row(
         children: [
           IconButton(
-            key: const Key('fs_picker_up_button'),
-            icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-            tooltip: strings.up,
-            color: _controller.canNavigateUp
-                ? textColor
-                : secondaryTextColor.withValues(alpha: 0.35),
-            onPressed: _controller.canNavigateUp
-                ? _controller.navigateUp
-                : null,
+            key: const Key('fs_picker_back_button'),
+            style: navButtonStyle,
+            icon: const Icon(Icons.arrow_back_rounded, size: 19),
+            tooltip: strings.back,
+            color: _controller.canGoBack ? textColor : disabledColor,
+            onPressed: _controller.canGoBack ? _controller.goBack : null,
           ),
+          IconButton(
+            key: const Key('fs_picker_forward_button'),
+            style: navButtonStyle,
+            icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+            tooltip: strings.forward,
+            color: _controller.canGoForward ? textColor : disabledColor,
+            onPressed: _controller.canGoForward ? _controller.goForward : null,
+          ),
+          IconButton(
+            key: const Key('fs_picker_up_button'),
+            style: navButtonStyle,
+            icon: const Icon(Icons.arrow_upward_rounded, size: 19),
+            tooltip: strings.up,
+            color: _controller.canNavigateUp ? textColor : disabledColor,
+            onPressed: _controller.canNavigateUp ? _controller.navigateUp : null,
+          ),
+          const SizedBox(width: 4),
           Expanded(
             child: FsPickerBreadcrumbs(
               segments: _controller.breadcrumbs,

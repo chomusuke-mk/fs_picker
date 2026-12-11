@@ -37,6 +37,12 @@ class FsPickerStrings {
   /// Cancel / dismiss button label.
   final String cancel;
 
+  /// Navigate-back history button tooltip and label.
+  final String back;
+
+  /// Navigate-forward history button tooltip and label.
+  final String forward;
+
   /// Navigate-up button tooltip and label.
   final String up;
 
@@ -168,6 +174,8 @@ class FsPickerStrings {
     this.confirmFile = 'Select',
     this.confirmFilesCount = 'Select ({count})',
     this.cancel = 'Cancel',
+    this.back = 'Back',
+    this.forward = 'Forward',
     this.up = 'Up',
     this.refresh = 'Refresh',
     this.retry = 'Retry',
@@ -286,6 +294,8 @@ class FsPickerStrings {
         fallback.confirmFilesCount,
       ),
       cancel: pick('cancel', 'cancel', fallback.cancel),
+      back: pick('back', 'back', fallback.back),
+      forward: pick('forward', 'forward', fallback.forward),
       up: pick('up', 'up', fallback.up),
       refresh: pick('refresh', 'refresh', fallback.refresh),
       retry: pick('retry', 'retry', fallback.retry),
@@ -483,6 +493,8 @@ class FsPickerStrings {
     String? confirmFile,
     String? confirmFilesCount,
     String? cancel,
+    String? back,
+    String? forward,
     String? up,
     String? refresh,
     String? retry,
@@ -533,6 +545,8 @@ class FsPickerStrings {
       confirmFile: confirmFile ?? this.confirmFile,
       confirmFilesCount: confirmFilesCount ?? this.confirmFilesCount,
       cancel: cancel ?? this.cancel,
+      back: back ?? this.back,
+      forward: forward ?? this.forward,
       up: up ?? this.up,
       refresh: refresh ?? this.refresh,
       retry: retry ?? this.retry,
@@ -588,6 +602,8 @@ class FsPickerStrings {
     'confirmFile': confirmFile,
     'confirmFilesCount': confirmFilesCount,
     'cancel': cancel,
+    'back': back,
+    'forward': forward,
     'up': up,
     'refresh': refresh,
     'retry': retry,
@@ -644,6 +660,8 @@ class FsPickerStrings {
         confirmFile == other.confirmFile &&
         confirmFilesCount == other.confirmFilesCount &&
         cancel == other.cancel &&
+        back == other.back &&
+        forward == other.forward &&
         up == other.up &&
         refresh == other.refresh &&
         retry == other.retry &&

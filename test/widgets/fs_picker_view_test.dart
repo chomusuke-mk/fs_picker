@@ -1,3 +1,6 @@
+import 'package:flutter/gestures.dart'
+    show kBackMouseButton, kForwardMouseButton;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:fs_picker/fs_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -370,6 +373,237 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.byType(FsPickerView), findsOneWidget);
+    });
+
+    testWidgets('navigates back and forward via toolbar buttons and mouse side buttons', (tester) async {
+      final backend = MemoryFsBackend(
+        defaultInitialDirectory: '/',
+        nodes: const [
+          MemoryFsNode.directory('/Artists/Synthwave'),
+          MemoryFsNode.file('/Artists/Synthwave/neon.mp3'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FsPickerView(
+              backend: backend,
+              config: const FsPickerConfig(
+                mode: FsPickerMode.folder,
+                localeCode: 'es',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      IconButton backBtn() => tester.widget<IconButton>(
+        find.byKey(const Key('fs_picker_back_button')),
+      );
+      IconButton forwardBtn() => tester.widget<IconButton>(
+        find.byKey(const Key('fs_picker_forward_button')),
+      );
+
+      expect(backBtn().onPressed, isNull);
+      expect(forwardBtn().onPressed, isNull);
+      expect(find.byTooltip('Atrás'), findsOneWidget);
+      expect(find.byTooltip('Adelante'), findsOneWidget);
+
+      await tester.tap(find.text('Artists'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Synthwave'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('neon.mp3'), findsOneWidget);
+      expect(backBtn().onPressed, isNotNull);
+      expect(forwardBtn().onPressed, isNull);
+
+      final center = tester.getCenter(find.byType(FsPickerView));
+      await tester.sendEventToBinding(
+        PointerDownEvent(position: center, buttons: kBackMouseButton),
+      );
+      await tester.sendEventToBinding(
+        PointerUpEvent(position: center, buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Synthwave'), findsOneWidget);
+      expect(find.text('neon.mp3'), findsNothing);
+      expect(backBtn().onPressed, isNotNull);
+      expect(forwardBtn().onPressed, isNotNull);
+
+      await tester.sendEventToBinding(
+        PointerDownEvent(position: center, buttons: kForwardMouseButton),
+      );
+      await tester.sendEventToBinding(
+        PointerUpEvent(position: center, buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('neon.mp3'), findsOneWidget);
+      expect(forwardBtn().onPressed, isNull);
+
+      // Toolbar Back button returns to /Artists.
+      await tester.tap(find.byKey(const Key('fs_picker_back_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Synthwave'), findsOneWidget);
+
+      // Toolbar Forward button goes back into /Artists/Synthwave.
+      await tester.tap(find.byKey(const Key('fs_picker_forward_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('neon.mp3'), findsOneWidget);
+    });
+
+    testWidgets('mouse back inside dialog does not double-trigger or close ancestor shortcut Listener', (tester) async {
+      final backend = MemoryFsBackend(
+        defaultInitialDirectory: '/Root',
+        nodes: const [
+          MemoryFsNode.directory('/Root/SubA/SubB'),
+          MemoryFsNode.file('/Root/SubA/SubB/song.flac'),
+        ],
+      );
+
+      final navKey = GlobalKey<NavigatorState>();
+      String? picked = 'unset';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navKey,
+          builder: (context, child) {
+            return Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) {
+                if ((event.buttons & kBackMouseButton) != 0) {
+                  navKey.currentState?.maybePop();
+                }
+              },
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () async {
+                  picked = await FsPicker.pickDirectory(
+                    context,
+                    backend: backend,
+                  );
+                },
+                child: const Text('LaunchPicker'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('LaunchPicker'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SubA'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SubB'));
+      await tester.pumpAndSettle();
+      expect(find.text('song.flac'), findsOneWidget);
+
+      final dialogCenter = tester.getCenter(find.byType(FsPickerView));
+      await tester.sendEventToBinding(
+        PointerDownEvent(position: dialogCenter, buttons: kBackMouseButton),
+      );
+      await tester.sendEventToBinding(
+        PointerUpEvent(position: dialogCenter, buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      // Must stay open inside dialog and step back once from SubB -> SubA.
+      expect(find.byType(FsPickerView), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('SubB'), findsOneWidget);
+      expect(picked, 'unset');
+    });
+
+    testWidgets('navigates history via keyboard shortcuts and pauses while modal dialog is open', (tester) async {
+      final backend = MemoryFsBackend(
+        defaultInitialDirectory: '/',
+        nodes: const [
+          MemoryFsNode.directory('/Albums'),
+          MemoryFsNode.file('/Albums/track.mp3'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FsPickerView(
+              backend: backend,
+              config: const FsPickerConfig(
+                mode: FsPickerMode.folder,
+                allowCreateFolder: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Albums'));
+      await tester.pumpAndSettle();
+      expect(find.text('track.mp3'), findsOneWidget);
+
+      // BrowserBack navigates back to '/'.
+      await tester.sendKeyEvent(LogicalKeyboardKey.browserBack);
+      await tester.pumpAndSettle();
+      expect(find.text('Albums'), findsOneWidget);
+      expect(find.text('track.mp3'), findsNothing);
+
+      // Alt+ArrowRight navigates forward to '/Albums'.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('track.mp3'), findsOneWidget);
+
+      // Opening New Folder dialog prevents Alt+ArrowLeft from navigating underlying route.
+      await tester.tap(find.byKey(const Key('fs_picker_new_folder_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fs_picker_new_folder_dialog')), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('track.mp3'), findsOneWidget);
+    });
+
+    testWidgets('renders compact path bar with back, forward, up, and breadcrumbs at 390px without overflow', (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final backend = MemoryFsBackend(
+        defaultInitialDirectory: '/storage/Music',
+        nodes: const [
+          MemoryFsNode.directory('/storage/Music/VeryLongFolderNameForMobile'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FsPickerView(
+              backend: backend,
+              config: const FsPickerConfig(mode: FsPickerMode.folder),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('fs_picker_back_button')), findsOneWidget);
+      expect(find.byKey(const Key('fs_picker_forward_button')), findsOneWidget);
+      expect(find.byKey(const Key('fs_picker_up_button')), findsOneWidget);
     });
   });
 }

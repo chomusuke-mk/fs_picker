@@ -134,5 +134,80 @@ void main() {
       expect(controller.currentPath, '/fast');
       expect(controller.visibleEntries.map((e) => e.name), ['winner.mp3']);
     });
+
+    test('maintains browser-style back and forward navigation history', () async {
+      final backend = MemoryFsBackend(
+        roots: const [
+          FsRoot(path: '/rootA', kind: FsRootKind.internalStorage),
+          FsRoot(path: '/rootB', kind: FsRootKind.externalStorage),
+        ],
+        defaultInitialDirectory: '/rootA',
+        nodes: const [
+          MemoryFsNode.directory('/rootA/Music/Rock'),
+          MemoryFsNode.directory('/rootB/Podcasts'),
+        ],
+      );
+
+      final controller = FsPickerController(
+        backend: backend,
+        config: const FsPickerConfig(mode: FsPickerMode.folder),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.initialize();
+      expect(controller.history, ['/rootA']);
+      expect(controller.canGoBack, isFalse);
+      expect(controller.canGoForward, isFalse);
+
+      // Opening the already-active directory should not push a duplicate.
+      await controller.openDirectory('/rootA');
+      expect(controller.history, ['/rootA']);
+
+      await controller.openDirectory('/rootA/Music');
+      await controller.openDirectory('/rootA/Music/Rock');
+      await controller.selectRoot(controller.roots.last);
+      expect(controller.history, [
+        '/rootA',
+        '/rootA/Music',
+        '/rootA/Music/Rock',
+        '/rootB',
+      ]);
+      expect(controller.canGoBack, isTrue);
+      expect(controller.canGoForward, isFalse);
+
+      await controller.goBack();
+      expect(controller.currentPath, '/rootA/Music/Rock');
+      expect(controller.canGoBack, isTrue);
+      expect(controller.canGoForward, isTrue);
+
+      await controller.goBack();
+      expect(controller.currentPath, '/rootA/Music');
+
+      await controller.goForward();
+      expect(controller.currentPath, '/rootA/Music/Rock');
+
+      // refresh() must not truncate forward history.
+      await controller.goBack();
+      expect(controller.currentPath, '/rootA/Music');
+      expect(controller.canGoForward, isTrue);
+      await controller.refresh();
+      expect(controller.canGoForward, isTrue);
+
+      // Visiting a new folder truncates the redo/forward branch.
+      await controller.openDirectory('/rootB/Podcasts');
+      expect(controller.currentPath, '/rootB/Podcasts');
+      expect(controller.canGoForward, isFalse);
+      expect(controller.history, ['/rootA', '/rootA/Music', '/rootB/Podcasts']);
+
+      // navigateUp() appends to history cleanly.
+      await controller.navigateUp();
+      expect(controller.currentPath, '/rootB');
+      expect(controller.history, [
+        '/rootA',
+        '/rootA/Music',
+        '/rootB/Podcasts',
+        '/rootB',
+      ]);
+    });
   });
 }

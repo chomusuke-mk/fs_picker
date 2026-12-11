@@ -13,6 +13,8 @@ import 'fs_picker_config.dart';
 /// Reactive controller driving navigation, filtering, sorting, selection,
 /// folder creation, and availability error handling for `FsPickerView`.
 class FsPickerController extends ChangeNotifier {
+  static const int _maxHistoryEntries = 200;
+
   final FsBackend _backend;
   final FsPickerConfig _config;
   final FsFilter _initialFilter;
@@ -21,6 +23,8 @@ class FsPickerController extends ChangeNotifier {
   List<FsRoot> _roots = const [];
   FsRoot? _activeRoot;
   String _currentPath = '';
+  final List<String> _history = <String>[];
+  int _historyIndex = -1;
   List<FsEntry> _rawEntries = const [];
   List<FsEntry> _visibleEntries = const [];
   final Set<String> _selectedPaths = <String>{};
@@ -64,6 +68,21 @@ class FsPickerController extends ChangeNotifier {
 
   /// Normalized path of the currently displayed directory.
   String get currentPath => _currentPath;
+
+  /// Chronological session history of visited directories.
+  List<String> get history => List<String>.unmodifiable(_history);
+
+  /// Active cursor index inside [history], or `-1` before initialization.
+  int get historyIndex => _historyIndex;
+
+  /// Whether navigating backward in session history is currently possible.
+  bool get canGoBack => _availability.isSupported && _historyIndex > 0;
+
+  /// Whether navigating forward in session history is currently possible.
+  bool get canGoForward =>
+      _availability.isSupported &&
+      _historyIndex >= 0 &&
+      _historyIndex < _history.length - 1;
 
   /// Unfiltered raw entries of [currentPath].
   List<FsEntry> get rawEntries => _rawEntries;
@@ -137,6 +156,8 @@ class FsPickerController extends ChangeNotifier {
     final reqId = ++_requestId;
     _isLoading = true;
     _error = null;
+    _history.clear();
+    _historyIndex = -1;
     _safeNotify();
 
     try {
@@ -185,6 +206,7 @@ class FsPickerController extends ChangeNotifier {
           : (pathHelper.style == FsPathStyle.windows ? r'C:\' : '/');
 
       _activeRoot = _matchRootForPath(initialDir, _roots);
+      _recordHistory(initialDir);
       await _loadDirectory(initialDir, reqId: reqId);
     } on FsAccessException catch (e) {
       if (_disposed || reqId != _requestId) return;
@@ -218,11 +240,26 @@ class FsPickerController extends ChangeNotifier {
   Future<void> openDirectory(String path) async {
     final reqId = ++_requestId;
     final clean = pathHelper.normalize(path);
+    _recordHistory(clean);
     _activeRoot = _matchRootForPath(clean, _roots) ?? _activeRoot;
     if (_config.mode == FsPickerMode.folder || !_config.allowMultiple) {
       _selectedPaths.clear();
     }
     await _loadDirectory(clean, reqId: reqId);
+  }
+
+  /// Steps backward through previously visited directories in [history].
+  Future<void> goBack() async {
+    if (!canGoBack) return;
+    _historyIndex--;
+    await _navigateToHistoryEntry(_history[_historyIndex]);
+  }
+
+  /// Steps forward through directories previously exited via [goBack].
+  Future<void> goForward() async {
+    if (!canGoForward) return;
+    _historyIndex++;
+    await _navigateToHistoryEntry(_history[_historyIndex]);
   }
 
   /// Navigates up one directory toward [activeRoot] or the filesystem root.
@@ -413,6 +450,31 @@ class FsPickerController extends ChangeNotifier {
       _isLoading = false;
       _safeNotify();
     }
+  }
+
+  void _recordHistory(String cleanPath) {
+    if (_historyIndex >= 0 &&
+        _historyIndex < _history.length &&
+        _canonicalEquals(_history[_historyIndex], cleanPath)) {
+      return;
+    }
+    if (_historyIndex + 1 < _history.length) {
+      _history.removeRange(_historyIndex + 1, _history.length);
+    }
+    _history.add(cleanPath);
+    while (_history.length > _maxHistoryEntries) {
+      _history.removeAt(0);
+    }
+    _historyIndex = _history.length - 1;
+  }
+
+  Future<void> _navigateToHistoryEntry(String path) async {
+    final reqId = ++_requestId;
+    _activeRoot = _matchRootForPath(path, _roots) ?? _activeRoot;
+    if (_config.mode == FsPickerMode.folder || !_config.allowMultiple) {
+      _selectedPaths.clear();
+    }
+    await _loadDirectory(path, reqId: reqId);
   }
 
   void _recomputeVisibleEntries() {

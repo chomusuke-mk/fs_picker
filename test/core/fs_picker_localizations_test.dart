@@ -11,7 +11,7 @@ void main() {
       for (final code in FsPickerLocalizations.builtInLanguageCodes) {
         final strings = FsPickerLocalizations.forLocaleCode(code);
         final map = strings.toMap();
-        expect(map.length, 48);
+        expect(map.length, 50);
 
         for (final entry in map.entries) {
           expect(
