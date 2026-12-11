@@ -1,0 +1,44 @@
+name: fs_picker
+description: "Pure-Dart + Flutter cross-platform filesystem & Web OPFS picker for files and folders with type filtering, natural sorting, and zero-dependency 91-language localization."
+version: 1.0.0
+repository: https://github.com/chomusuke-mk/fs_picker
+issue_tracker: https://github.com/chomusuke-mk/fs_picker/issues
+
+funding:
+  - https://www.buymeacoffee.com/chomusuke
+  - https://ko-fi.com/chomusuke_dev
+
+topics:
+  - file-picker
+  - folder-picker
+  - filesystem
+  - opfs
+  - web
+
+homepage: https://fs_picker.chomusuke.dev
+
+documentation: https://github.com/chomusuke-mk/fs_picker/tree/main/doc
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+  meta: ^1.16.0
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  web:
+  windows:
