@@ -39,26 +39,39 @@ abstract final class FsPicker {
         final borderRadius = theme.borderRadius ?? 20.0;
         return showDialog<List<String>>(
           context: context,
+          barrierDismissible: false,
           builder: (dialogContext) {
-            return Dialog(
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(borderRadius),
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: maxWidth,
-                  maxHeight: maxHeight,
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: const Key('fs_picker_dialog_backdrop'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(dialogContext).pop(null),
+                    child: const SizedBox.expand(),
+                  ),
                 ),
-                child: FsPickerView(
-                  config: config,
-                  backend: backend,
-                  showCloseButton: true,
-                  onConfirm: (paths) =>
-                      Navigator.of(dialogContext).pop(paths),
-                  onCancel: () => Navigator.of(dialogContext).pop(null),
+                Dialog(
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(borderRadius),
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: maxWidth,
+                      maxHeight: maxHeight,
+                    ),
+                    child: FsPickerView(
+                      config: config,
+                      backend: backend,
+                      showCloseButton: true,
+                      onConfirm: (paths) =>
+                          Navigator.of(dialogContext).pop(paths),
+                      onCancel: () => Navigator.of(dialogContext).pop(null),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             );
           },
         );

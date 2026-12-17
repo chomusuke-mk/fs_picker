@@ -551,7 +551,10 @@ void main() {
       expect(find.text('track.mp3'), findsOneWidget);
 
       // BrowserBack navigates back to '/'.
-      await tester.sendKeyEvent(LogicalKeyboardKey.browserBack);
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey.browserBack,
+        platform: 'windows',
+      );
       await tester.pumpAndSettle();
       expect(find.text('Albums'), findsOneWidget);
       expect(find.text('track.mp3'), findsNothing);
@@ -604,6 +607,268 @@ void main() {
       expect(find.byKey(const Key('fs_picker_back_button')), findsOneWidget);
       expect(find.byKey(const Key('fs_picker_forward_button')), findsOneWidget);
       expect(find.byKey(const Key('fs_picker_up_button')), findsOneWidget);
+    });
+
+    testWidgets('primary click outside dialog scrim immediately cancels even in nested directory', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final backend = MemoryFsBackend(
+        roots: const [FsRoot(path: '/Root', kind: FsRootKind.filesystem)],
+        defaultInitialDirectory: '/Root/SubA',
+        nodes: const [
+          MemoryFsNode.directory('/Root/SubA/SubB'),
+          MemoryFsNode.file('/Root/SubA/SubB/song.flac'),
+        ],
+      );
+
+      String? picked = 'unset';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () async {
+                  picked = await FsPicker.pickDirectory(
+                    context,
+                    initialDirectory: '/Root/SubA',
+                    backend: backend,
+                  );
+                },
+                child: const Text('LaunchBackdrop'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('LaunchBackdrop'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SubB'));
+      await tester.pumpAndSettle();
+      expect(find.text('song.flac'), findsOneWidget);
+
+      // Left click outside dialog card on backdrop scrim cancels and closes cleanly.
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FsPickerView), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
+      expect(picked, isNull);
+    });
+
+    testWidgets('mouse back at initial nested folder stays blocked and never navigates up or oscillates', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final backend = MemoryFsBackend(
+        roots: const [FsRoot(path: '/Root', kind: FsRootKind.filesystem)],
+        defaultInitialDirectory: '/Root/SubA',
+        nodes: const [
+          MemoryFsNode.directory('/Root/SubA/SubB'),
+        ],
+      );
+
+      final navKey = GlobalKey<NavigatorState>();
+      String? picked = 'unset';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navKey,
+          builder: (context, child) {
+            return Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) {
+                if ((event.buttons & kBackMouseButton) != 0) {
+                  navKey.currentState?.maybePop();
+                }
+              },
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () async {
+                  picked = await FsPicker.pickDirectory(
+                    context,
+                    initialDirectory: '/Root/SubA',
+                    backend: backend,
+                  );
+                },
+                child: const Text('LaunchBlockedBack'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('LaunchBlockedBack'));
+      await tester.pumpAndSettle();
+      expect(find.text('SubB'), findsOneWidget);
+
+      // Mouse Back inside dialog when canGoBack == false must stay at SubA and keep dialog open.
+      final dialogCenter = tester.getCenter(find.byType(FsPickerView));
+      await tester.sendEventToBinding(
+        PointerDownEvent(position: dialogCenter, buttons: kBackMouseButton),
+      );
+      await tester.sendEventToBinding(
+        PointerUpEvent(position: dialogCenter, buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FsPickerView), findsOneWidget);
+      expect(find.text('SubB'), findsOneWidget);
+      expect(picked, 'unset');
+
+      // Mouse Back outside dialog (over scrim) must also stay at SubA without dismissing or oscillating.
+      await tester.sendEventToBinding(
+        const PointerDownEvent(position: Offset(8, 8), buttons: kBackMouseButton),
+      );
+      await tester.sendEventToBinding(
+        const PointerUpEvent(position: Offset(8, 8), buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FsPickerView), findsOneWidget);
+      expect(find.text('SubB'), findsOneWidget);
+      expect(picked, 'unset');
+    });
+
+    testWidgets('mouse back and forward work when pointer is outside dialog scrim and stay bounded', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final backend = MemoryFsBackend(
+        roots: const [FsRoot(path: '/Root', kind: FsRootKind.filesystem)],
+        defaultInitialDirectory: '/Root/SubA',
+        nodes: const [
+          MemoryFsNode.directory('/Root/SubA/SubB'),
+          MemoryFsNode.file('/Root/SubA/SubB/track.mp3'),
+        ],
+      );
+
+      String? picked = 'unset';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () async {
+                  picked = await FsPicker.pickDirectory(
+                    context,
+                    initialDirectory: '/Root/SubA',
+                    backend: backend,
+                  );
+                },
+                child: const Text('LaunchScrimMouse'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('LaunchScrimMouse'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SubB'));
+      await tester.pumpAndSettle();
+      expect(find.text('track.mp3'), findsOneWidget);
+
+      // Mouse Back over scrim steps back cleanly SubB -> SubA without closing.
+      const scrimPoint = Offset(12, 12);
+      await tester.sendEventToBinding(
+        const PointerDownEvent(position: scrimPoint, buttons: kBackMouseButton),
+      );
+      await tester.sendEventToBinding(
+        const PointerUpEvent(position: scrimPoint, buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('SubB'), findsOneWidget);
+      expect(find.text('track.mp3'), findsNothing);
+      expect(picked, 'unset');
+
+      // Pressing Mouse Back again over scrim when history is at start stays at SubA.
+      await tester.sendEventToBinding(
+        const PointerDownEvent(position: scrimPoint, buttons: kBackMouseButton),
+      );
+      await tester.sendEventToBinding(
+        const PointerUpEvent(position: scrimPoint, buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('SubB'), findsOneWidget);
+
+      // Mouse Forward over scrim steps forward SubA -> SubB.
+      await tester.sendEventToBinding(
+        const PointerDownEvent(
+          position: scrimPoint,
+          buttons: kForwardMouseButton,
+        ),
+      );
+      await tester.sendEventToBinding(
+        const PointerUpEvent(position: scrimPoint, buttons: 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('track.mp3'), findsOneWidget);
+    });
+
+    testWidgets('Escape key closes FsPicker dialog cleanly without oscillating', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final backend = MemoryFsBackend(
+        defaultInitialDirectory: '/Root',
+        nodes: const [MemoryFsNode.directory('/Root/SubA')],
+      );
+
+      String? picked = 'unset';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () async {
+                  picked = await FsPicker.pickDirectory(
+                    context,
+                    backend: backend,
+                  );
+                },
+                child: const Text('LaunchEsc'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('LaunchEsc'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SubA'));
+      await tester.pumpAndSettle();
+
+      // Open New Folder sub-dialog first: Escape must only close that sub-dialog.
+      await tester.tap(find.byKey(const Key('fs_picker_new_folder_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fs_picker_new_folder_dialog')), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape, platform: 'windows');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fs_picker_new_folder_dialog')), findsNothing);
+      expect(find.byType(FsPickerView), findsOneWidget);
+
+      // Escape on FsPicker dialog itself closes and cancels cleanly.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape, platform: 'windows');
+      await tester.pumpAndSettle();
+      expect(find.byType(FsPickerView), findsNothing);
+      expect(picked, isNull);
     });
   });
 }

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#111f3d" />
+      <stop offset="50%" stop-color="#091124" />
+      <stop offset="100%" stop-color="#050812" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="48%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+    <radialGradient id="centerGlow" cx="50%" cy="46%" r="46%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.24" />
+      <stop offset="52%" stop-color="#38bdf8" stop-opacity="0.16" />
+      <stop offset="85%" stop-color="#6366f1" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0" />
+    </radialGradient>
+    <linearGradient id="folderBackGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="45%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="sheetGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+    <linearGradient id="flapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a6e" />
+      <stop offset="100%" stop-color="#0b1733" />
+    </linearGradient>
+    <linearGradient id="flapBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="nodeBadgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+    <filter id="iconGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+    <filter id="nodeGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Base with 22% Corner Radius -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="14" />
+
+  <!-- Ambient Center Glow -->
+  <rect x="24" y="24" width="464" height="464" rx="100" fill="url(#centerGlow)" />
+
+  <!-- Folder Back Plate & Tab -->
+  <path
+    d="M 108 164 C 108 142 126 124 148 124 L 214 124 C 228 124 238 131 246 142 L 258 158 L 364 158 C 386 158 404 176 404 198 L 404 354 C 404 376 386 394 364 394 L 148 394 C 126 394 108 376 108 354 Z"
+    fill="url(#folderBackGrad)"
+    opacity="0.92"
+  />
+
+  <!-- Peeking Document Sheet -->
+  <rect x="150" y="150" width="212" height="126" rx="18" fill="url(#sheetGrad)" fill-opacity="0.95" />
+  <rect x="176" y="172" width="106" height="11" rx="5.5" fill="#0284c7" fill-opacity="0.55" />
+  <rect x="176" y="192" width="154" height="9" rx="4.5" fill="#64748b" fill-opacity="0.38" />
+
+  <!-- Frosted Glass Folder Front Flap -->
+  <path
+    d="M 94 232 C 94 214 108 200 126 200 L 386 200 C 404 200 418 214 418 232 L 405 358 C 403 378 387 394 367 394 L 145 394 C 125 394 109 378 107 358 Z"
+    fill="url(#flapGrad)"
+    fill-opacity="0.9"
+    stroke="url(#flapBorder)"
+    stroke-width="6"
+  />
+
+  <!-- Subtle Inner Top Highlight on Folder Flap -->
+  <line x1="128" y1="214" x2="384" y2="214" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Subtle Breadcrumb / Directory Glyph inside Flap -->
+  <circle cx="164" cy="296" r="11" fill="#fbbf24" />
+  <path d="M 192 284 L 206 296 L 192 308" fill="none" stroke="#94a3b8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="224" y="288" width="96" height="16" rx="8" fill="#38bdf8" fill-opacity="0.82" />
+  <rect x="154" y="328" width="142" height="12" rx="6" fill="#94a3b8" fill-opacity="0.4" />
+
+  <!-- Glowing Selection Checkmark Node -->
+  <circle cx="370" cy="348" r="56" fill="#38bdf8" fill-opacity="0.28" filter="url(#nodeGlow)" />
+  <circle cx="370" cy="348" r="46" fill="none" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="4" />
+  <circle cx="370" cy="348" r="38" fill="url(#nodeBadgeGrad)" filter="url(#iconGlow)" />
+  <path
+    d="M 350 349 L 364 363 L 392 333"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="11"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

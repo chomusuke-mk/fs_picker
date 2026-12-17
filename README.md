@@ -1,6 +1,7 @@
-# fs_picker
+# <img src="https://raw.githubusercontent.com/chomusuke-mk/fs_picker/main/pictures/icons/icon.svg" alt="fs_picker icon" width="40" height="40" align="center" /> fs_picker
 
 [![pub package](https://img.shields.io/pub/v/fs_picker.svg?logo=dart&color=blue)](https://pub.dev/packages/fs_picker)
+[![Demo](https://img.shields.io/badge/demo-online-blueviolet?logo=googlechrome&logoColor=white)](https://fs_picker.chomusuke.dev/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/chomusuke-mk/fs_picker/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android%20|%20ios%20|%20macos%20|%20windows%20|%20linux%20|%20web-blue.svg)](https://pub.dev/packages/fs_picker)
 [![Donate (Buy me a coffee)](https://img.shields.io/badge/Donate-Buy%20me%20a%20coffee-orange?logo=buymeacoffee&logoColor=white)](https://www.buymeacoffee.com/chomusuke)
@@ -9,6 +10,18 @@
 A **pure-Dart + Material 3 cross-platform filesystem & Web OPFS picker** for browsing directories and picking folders, single files, multiple files, or mixed items across **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web (Origin Private File System)**.
 
 Designed with minimal official dependencies (`flutter`, `material_ui`, `meta`, `web`), full theme color customization (`ThemeExtension<FsPickerTheme>`), differentiated icons across 22+ file categories (`.txt`, `.pdf`, Word, Excel, audio/music, video, images, archives, code, databases, etc.), interactive filtering and folder creation, and lazy compile-time `const` localization for **91 languages**.
+
+---
+
+## 📸 Preview
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/chomusuke-mk/fs_picker/main/pictures/screenshots/windows_screenshot.webp" alt="fs_picker Windows Material 3 filesystem picker screenshot" width="720" />
+</p>
+
+<p align="center">
+  🎮 <strong>Live Demo (Web OPFS):</strong> <a href="https://fs_picker.chomusuke.dev/"><strong>https://fs_picker.chomusuke.dev/</strong></a>
+</p>
 
 ---
 
